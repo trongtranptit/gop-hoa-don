@@ -517,13 +517,17 @@ body { background: #d9dce1; -webkit-print-color-adjust: exact; print-color-adjus
 
     const pages = parts
       .map((p, i) => {
-        const s = scales && scales[i] < 1 ? scales[i] : 1;
+        const fit = scales && scales[i] && scales[i].s < 1 ? scales[i] : null;
         const attrs = p.bodyAttrs
           .filter(([n]) => n.toLowerCase() !== 'class')
           .map(([n, v]) => ` ${n}="${esc(v)}"`)
           .join('');
         const cls = (p.bodyAttrs.find(([n]) => n.toLowerCase() === 'class') || [, ''])[1];
-        const fitStyle = s < 1 ? ` style="zoom:${s.toFixed(4)}"` : '';
+        // Khung bọc rộng đúng bằng nội dung thật (vd hóa đơn cố định 880px), rồi thu nhỏ cả khung
+        // → sau khi zoom, bề rộng hiển thị ≤ bề rộng trang và hóa đơn nằm giữa, không bị cắt mép.
+        const fitStyle = fit
+          ? ` style="zoom:${fit.s.toFixed(4)};width:${Math.ceil(fit.w)}px;max-width:none"`
+          : '';
         return `<section class="mp-page" data-source="${esc(p.name)}">
 <div class="mp-fit"${fitStyle}>
 <div id="${p.scope.slice(1)}" class="mp-root${cls ? ' ' + esc(cls) : ''}"${attrs}>
@@ -590,13 +594,15 @@ ${pages}
         page.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       const rect = root.getBoundingClientRect();
       const rs = doc.defaultView.getComputedStyle(root);
-      const w = Math.max(root.scrollWidth, rect.width) + parseFloat(rs.marginLeft) + parseFloat(rs.marginRight);
-      const h = Math.max(root.scrollHeight, rect.height) + parseFloat(rs.marginTop) + parseFloat(rs.marginBottom);
+      // margin: auto trên phần tử rộng hơn khung cho ra lề âm → chỉ cộng lề dương
+      const m = (v) => Math.max(0, parseFloat(v) || 0);
+      const w = Math.max(root.scrollWidth, rect.width) + m(rs.marginLeft) + m(rs.marginRight);
+      const h = Math.max(root.scrollHeight, rect.height) + m(rs.marginTop) + m(rs.marginBottom);
       // Dung sai 1px cho sai số làm tròn
-      if (w <= availW + 1 && h <= availH + 1) return 1;
+      if (w <= availW + 1 && h <= availH + 1) return { s: 1, w: availW };
       const s = Math.min(1, availW / w, availH / h);
       // Chừa 0.5% an toàn để không tràn sang trang 2 do làm tròn
-      return s < 1 ? s * 0.995 : 1;
+      return { s: s * 0.995, w: Math.max(availW, w) };
     });
   }
 
@@ -623,7 +629,7 @@ ${pages}
       let shrunk = 0;
       if (ui.fit.checked) {
         const scales = measureScales(doc);
-        shrunk = scales.filter((s) => s < 1).length;
+        shrunk = scales.filter((x) => x.s < 1).length;
         if (shrunk) {
           html = buildMerged(parts, opts, scales);
           doc = await loadPreview(html);
