@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gộp hóa đơn HTML → A4</title>
+  <meta name="description" content="Gộp nhiều file hóa đơn HTML thành một file duy nhất, mỗi hóa đơn một trang A4. Xử lý hoàn toàn trên trình duyệt.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">▤</span>
+      <div>
+        <h1>Gộp hóa đơn HTML</h1>
+        <p>Mỗi hóa đơn một trang A4 · xử lý ngay trên máy bạn, không tải lên server</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <h2>1. Chọn hóa đơn</h2>
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <p><strong>Kéo thả thư mục</strong> hoặc file .html vào đây</p>
+          <p class="muted">Ảnh, CSS đi kèm trong thư mục sẽ được nhúng tự động</p>
+          <div class="btn-row">
+            <label class="btn">
+              Chọn thư mục
+              <input id="pickFolder" type="file" webkitdirectory directory multiple hidden>
+            </label>
+            <label class="btn btn-ghost">
+              Chọn file
+              <input id="pickFiles" type="file" multiple accept=".html,.htm,text/html" hidden>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Thứ tự <span id="count" class="badge">0</span></h2>
+          <div class="btn-row small">
+            <button id="sortAsc" class="btn btn-ghost btn-sm" title="Sắp xếp theo tên A→Z">A→Z</button>
+            <button id="sortDesc" class="btn btn-ghost btn-sm" title="Sắp xếp theo tên Z→A">Z→A</button>
+            <button id="clearAll" class="btn btn-ghost btn-sm danger" title="Xóa hết">Xóa hết</button>
+          </div>
+        </div>
+        <ol id="fileList" class="file-list"></ol>
+        <p id="emptyHint" class="muted">Chưa có hóa đơn nào.</p>
+      </section>
+
+      <section class="card">
+        <h2>3. Tùy chọn</h2>
+        <label class="field">
+          <span>Lề trang (mm)</span>
+          <input id="optMargin" type="number" min="0" max="40" step="1" value="10">
+        </label>
+        <label class="check">
+          <input id="optFit" type="checkbox" checked>
+          <span>Tự thu nhỏ hóa đơn dài/rộng cho vừa 1 trang A4</span>
+        </label>
+        <label class="field">
+          <span>Tên file xuất</span>
+          <input id="optName" type="text" value="hoa-don-gop">
+        </label>
+      </section>
+
+      <section class="card actions">
+        <button id="btnMerge" class="btn btn-primary" disabled>Gộp &amp; xem trước</button>
+        <div class="btn-row">
+          <button id="btnDownload" class="btn" disabled>Tải file HTML</button>
+          <button id="btnPrint" class="btn" disabled>In / Lưu PDF</button>
+        </div>
+        <p id="status" class="status muted"></p>
+      </section>
+    </aside>
+
+    <section class="preview">
+      <div class="preview-head">
+        <h2>Xem trước</h2>
+        <span id="pageInfo" class="muted"></span>
+      </div>
+      <div class="preview-body">
+        <iframe id="previewFrame" title="Xem trước hóa đơn đã gộp"></iframe>
+        <div id="previewEmpty" class="preview-empty">
+          <p>Bản gộp sẽ hiện ở đây.</p>
+          <p class="muted">Khi in, chọn khổ giấy <b>A4</b>, lề <b>Không (None)</b> và bật <b>Đồ họa nền</b> để giữ màu.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

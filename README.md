@@ -1,0 +1,68 @@
+# Gộp hóa đơn HTML → A4
+
+Web tool tĩnh (HTML + JS thuần, không cần server, không build) để gộp nhiều file hóa đơn `.html`
+thành **một file HTML duy nhất**, mỗi hóa đơn nằm trên **một trang A4 riêng**. In ra giấy hoặc lưu PDF trực tiếp.
+
+Mọi xử lý diễn ra trên trình duyệt của bạn: file hóa đơn **không được tải lên đâu cả**.
+
+## Tính năng
+
+- Chọn cả **thư mục** (hoặc kéo thả thư mục / nhiều file) chứa hóa đơn.
+- Ảnh (logo, chữ ký, QR…) và file CSS đi kèm trong thư mục được **nhúng thẳng** vào file gộp (data URI), nên file xuất ra mở ở đâu cũng đủ.
+- CSS của mỗi hóa đơn được **cô lập** (tiền tố `#inv-N`), hóa đơn này không làm vỡ giao diện hóa đơn khác.
+- Mỗi hóa đơn là một khung 210 × 297 mm, có ngắt trang (`break-after: page`).
+- Tùy chọn **tự thu nhỏ** hóa đơn quá dài/quá rộng cho vừa đúng 1 trang.
+- Sắp xếp theo tên (A→Z, Z→A, sắp xếp số tự nhiên: `HD_2` trước `HD_10`), đổi thứ tự, bỏ bớt từng file.
+- Tải về file HTML gộp, hoặc **In / Lưu PDF** ngay.
+- Loại bỏ `<script>` và các thuộc tính `on*=` trong hóa đơn để file gộp an toàn và ổn định.
+
+## Cách dùng
+
+1. Mở trang web → **Chọn thư mục** chứa hóa đơn (hoặc kéo thả vào khung).
+2. Kiểm tra thứ tự, chỉnh lề trang nếu cần.
+3. Bấm **Gộp & xem trước**.
+4. **Tải file HTML** hoặc **In / Lưu PDF**.
+
+Khi in, trong hộp thoại in nên chọn:
+- Khổ giấy: **A4**
+- Lề: **Không có (None)**, vì công cụ đã tự chừa lề
+- Bật **Đồ họa nền (Background graphics)** để giữ màu nền, con dấu
+
+## Chạy trên máy
+
+Không cần cài gì. Chỉ cần một web server tĩnh bất kỳ:
+
+```bash
+python3 -m http.server 8000
+# mở http://localhost:8000
+```
+
+> Mở trực tiếp `index.html` bằng `file://` có thể khiến phần xem trước không đo được kích thước trên một số trình duyệt, nên hãy dùng server như trên hoặc bản trên GitHub Pages.
+
+Thư mục `samples/hoa-don` chứa vài hóa đơn mẫu để thử.
+
+## Đưa lên mạng miễn phí với GitHub Pages
+
+1. Push code lên GitHub (repo public, hoặc private nếu tài khoản có gói hỗ trợ Pages).
+2. Vào repo → **Settings** → **Pages**.
+3. Ở **Build and deployment** → **Source**: chọn **Deploy from a branch**, Branch: `main`, thư mục `/ (root)` → **Save**.
+4. Sau khoảng 1 phút, trang chạy tại: `https://<tên-tài-khoản>.github.io/<tên-repo>/`
+
+Muốn dùng tên miền riêng: thêm file `CNAME` chứa tên miền, rồi trỏ DNS theo hướng dẫn của GitHub Pages.
+
+## Cấu trúc
+
+```
+index.html   giao diện
+style.css    giao diện
+app.js       toàn bộ logic gộp
+samples/     hóa đơn mẫu
+.nojekyll    để GitHub Pages phục vụ file nguyên trạng
+```
+
+## Giới hạn đã biết
+
+- Hóa đơn **dựng nội dung bằng JavaScript** (nội dung trống khi tắt JS) sẽ không hiển thị, vì script bị loại bỏ.
+- `@import` trong CSS không được xử lý; `<link>` CSS từ CDN (http/https) được giữ nguyên dưới dạng link.
+- Thu nhỏ dùng thuộc tính CSS `zoom`, hỗ trợ trên Chrome, Edge, Safari và Firefox ≥ 126.
+- Mỗi hóa đơn được ép vào đúng 1 trang. Nếu tắt "tự thu nhỏ", phần vượt khổ sẽ bị cắt.
