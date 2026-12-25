@@ -10,7 +10,11 @@ Mọi xử lý diễn ra trên trình duyệt của bạn: file hóa đơn **kh�
 - Chọn cả **thư mục** (hoặc kéo thả thư mục / nhiều file) chứa hóa đơn.
 - Ảnh (logo, chữ ký, QR…) và file CSS đi kèm trong thư mục được **nhúng thẳng** vào file gộp (data URI), nên file xuất ra mở ở đâu cũng đủ.
 - CSS của mỗi hóa đơn được **cô lập** (tiền tố `#inv-N`), hóa đơn này không làm vỡ giao diện hóa đơn khác.
-- Mỗi hóa đơn là một khung 210 × 297 mm, có ngắt trang (`break-after: page`).
+- Mỗi trang hóa đơn là một khung 210 × 297 mm, có ngắt trang (`break-after: page`).
+- **Hóa đơn nhiều trang** trong cùng một file `.html` được tách thành nhiều tờ A4, nhận biết theo:
+  - khung trang quen thuộc của nhà cung cấp HĐĐT (VNPT `.VATTEMP`, `.pagecurrent`, `.invoice-page`, `.page`…), kể cả trang đang bị script ẩn đi;
+  - dấu ngắt trang trong CSS hoặc thuộc tính `style` (`page-break-before/after: always`, `break-before/after: page`), kể cả trong `@media print`.
+  Các trang của cùng một hóa đơn được thu nhỏ cùng một tỷ lệ; danh sách file hiện nhãn "N trang".
 - Tùy chọn **tự thu nhỏ** hóa đơn quá dài/quá rộng cho vừa đúng 1 trang.
 - Sắp xếp theo tên (A→Z, Z→A, sắp xếp số tự nhiên: `HD_2` trước `HD_10`), đổi thứ tự, bỏ bớt từng file.
 - Tải về file HTML gộp, hoặc **In / Lưu PDF** ngay.
@@ -39,7 +43,7 @@ python3 -m http.server 8000
 
 > Mở trực tiếp `index.html` bằng `file://` có thể khiến phần xem trước không đo được kích thước trên một số trình duyệt, nên hãy dùng server như trên hoặc bản trên GitHub Pages.
 
-Thư mục `samples/hoa-don` chứa vài hóa đơn mẫu để thử.
+Thư mục `samples/hoa-don` chứa vài hóa đơn mẫu để thử, `samples/hoa-don-nhieu-trang` chứa hóa đơn nhiều trang.
 
 ## Đưa lên mạng miễn phí với GitHub Pages
 
@@ -65,4 +69,5 @@ samples/     hóa đơn mẫu
 - Hóa đơn **dựng nội dung bằng JavaScript** (nội dung trống khi tắt JS) sẽ không hiển thị, vì script bị loại bỏ.
 - `@import` trong CSS không được xử lý; `<link>` CSS từ CDN (http/https) được giữ nguyên dưới dạng link.
 - Thu nhỏ dùng thuộc tính CSS `zoom`, hỗ trợ trên Chrome, Edge, Safari và Firefox ≥ 126.
-- Mỗi hóa đơn được ép vào đúng 1 trang. Nếu tắt "tự thu nhỏ", phần vượt khổ sẽ bị cắt.
+- Mỗi trang hóa đơn được ép vào đúng 1 tờ A4. Hóa đơn dài nhưng **không có** dấu ngắt trang nào sẽ được thu nhỏ vào 1 tờ; nếu tắt "tự thu nhỏ", phần vượt khổ sẽ bị cắt.
+- Tắt tùy chọn "Tách hóa đơn nhiều trang" để quay về cách cũ: mỗi file đúng 1 tờ.

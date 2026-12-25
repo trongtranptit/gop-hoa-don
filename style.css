@@ -111,6 +111,11 @@ p { margin: 0.25rem 0; }
   min-width: 1.8em; text-align: right;
 }
 .file-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-list .pages {
+  display: inline-block; margin-left: 4px; padding: 0 6px;
+  border-radius: 99px; background: #eef4ff; color: var(--accent);
+  font-size: 0.75rem; font-weight: 600;
+}
 .file-list .tools { display: flex; gap: 2px; }
 .file-list .tools button {
   border: 0; background: transparent; cursor: pointer;

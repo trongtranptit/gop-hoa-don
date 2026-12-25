@@ -40,6 +40,7 @@
     clearAll: $('clearAll'),
     margin: $('optMargin'),
     fit: $('optFit'),
+    split: $('optSplit'),
     name: $('optName'),
     merge: $('btnMerge'),
     download: $('btnDownload'),
@@ -140,6 +141,13 @@
       name.className = 'name';
       name.textContent = inv.path;
       name.title = inv.path;
+      if (inv.pageCount > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'pages';
+        badge.textContent = `${inv.pageCount} trang`;
+        badge.title = 'Hóa đơn này có nhiều trang';
+        name.append(' ', badge);
+      }
       const tools = document.createElement('span');
       tools.className = 'tools';
       tools.append(
@@ -199,6 +207,11 @@
     setStatus('');
   });
   [ui.margin, ui.fit].forEach((el) => el.addEventListener('change', invalidate));
+  ui.split.addEventListener('change', () => {
+    invoices.forEach((inv) => delete inv.pageCount);
+    renderList();
+    invalidate();
+  });
 
   /** Có thay đổi → bản gộp cũ không còn đúng */
   function invalidate() {
@@ -392,7 +405,143 @@
   // Chuẩn bị một hóa đơn
   // ---------------------------------------------------------------------------
 
-  async function prepareInvoice(inv, index) {
+  // ---------------------------------------------------------------------------
+  // Tách hóa đơn nhiều trang
+  // ---------------------------------------------------------------------------
+  //
+  // Một file .html có thể chứa nhiều trang của cùng một hóa đơn. Nhận biết trang theo 2 cách:
+  //  a) Khung trang quen thuộc của các nhà cung cấp HĐĐT (VNPT: .VATTEMP, …) – cần từ 2 khung trở lên.
+  //  b) Dấu ngắt trang trong CSS (kể cả trong @media print) hoặc thuộc tính style:
+  //     page-break-before/after: always, break-before/after: page, …
+  // Nội dung được cắt bằng Range.cloneContents(): các phần tử cha bị cắt ngang được nhân bản kèm
+  // class/id, nên CSS của hóa đơn vẫn áp dụng đúng trên từng trang.
+
+  const PAGE_CONTAINER_SELECTORS = [
+    '.VATTEMP',
+    '.pagecurrent',
+    '.invoice-page',
+    '.page-a4',
+    '.a4-page',
+    '.page',
+  ];
+  const BREAK_VALUE_RE = /^\s*(always|page|left|right|recto|verso)\s*$/i;
+  const INLINE_BREAK_RE = /(?:page-)?break-(before|after)\s*:\s*(?:always|page|left|right|recto|verso)\b/gi;
+
+  /** Bỏ các phần tử nằm lọt trong phần tử khác cùng danh sách */
+  function topLevelOnly(list) {
+    return list.filter((el) => !list.some((other) => other !== el && other.contains(el)));
+  }
+
+  function findPageContainers(body) {
+    for (const sel of PAGE_CONTAINER_SELECTORS) {
+      const els = topLevelOnly([...body.querySelectorAll(sel)]);
+      if (els.length >= 2) return els;
+    }
+    return null;
+  }
+
+  function collectCssBreaks(rules, body, out) {
+    for (const rule of rules) {
+      if (rule.type === CSSRule.STYLE_RULE) {
+        const st = rule.style;
+        const before =
+          BREAK_VALUE_RE.test(st.getPropertyValue('break-before')) ||
+          BREAK_VALUE_RE.test(st.getPropertyValue('page-break-before'));
+        const after =
+          BREAK_VALUE_RE.test(st.getPropertyValue('break-after')) ||
+          BREAK_VALUE_RE.test(st.getPropertyValue('page-break-after'));
+        if (!before && !after) continue;
+        let els;
+        try {
+          els = body.querySelectorAll(rule.selectorText);
+        } catch (_) {
+          continue; // selector có pseudo-element, … → bỏ qua
+        }
+        for (const el of els) {
+          if (before) out.push({ el, side: 'before' });
+          if (after) out.push({ el, side: 'after' });
+        }
+      } else if (rule.cssRules && rule.type !== CSSRule.KEYFRAMES_RULE) {
+        collectCssBreaks(rule.cssRules, body, out); // @media print, @supports, …
+      }
+    }
+  }
+
+  function hasVisibleContent(el) {
+    return (
+      el.textContent.replace(/[\s\u00a0]+/g, '') !== '' ||
+      !!el.querySelector('img, svg, canvas, table, hr, video, object, input, [style*="background" i]')
+    );
+  }
+
+  /** Trả về mảng HTML, mỗi phần tử là nội dung một trang */
+  function splitPages(doc, body, css) {
+    const marks = [];
+    const containers = findPageContainers(body);
+    if (containers) {
+      containers.slice(1).forEach((el) => marks.push({ el, side: 'before' }));
+      // Trang 2, 3… thường bị script của hóa đơn ẩn đi (chỉ hiện trang đang xem) → hiện lại
+      containers.forEach((el) => {
+        if (/display\s*:\s*none/i.test(el.getAttribute('style') || '')) el.style.removeProperty('display');
+      });
+    } else {
+      try {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        collectCssBreaks(sheet.cssRules, body, marks);
+      } catch (_) {
+        /* CSS lỗi → bỏ qua */
+      }
+      for (const el of body.querySelectorAll('[style*="break-" i]')) {
+        for (const m of (el.getAttribute('style') || '').matchAll(INLINE_BREAK_RE)) {
+          marks.push({ el, side: m[1].toLowerCase() });
+        }
+      }
+    }
+
+    const points = [];
+    for (const { el, side } of marks) {
+      if (el === body || !body.contains(el)) continue;
+      const r = doc.createRange();
+      if (side === 'before') r.setStartBefore(el);
+      else r.setStartAfter(el);
+      r.collapse(true);
+      points.push(r);
+    }
+    if (!points.length) return [body.innerHTML];
+    points.sort((a, b) => a.compareBoundaryPoints(Range.START_TO_START, b));
+
+    const end = doc.createRange();
+    end.selectNodeContents(body);
+    end.collapse(false);
+
+    const pages = [];
+    let from = doc.createRange();
+    from.setStart(body, 0);
+    for (const to of [...points, end]) {
+      const r = doc.createRange();
+      r.setStart(from.startContainer, from.startOffset);
+      r.setEnd(to.startContainer, to.startOffset);
+      if (!r.collapsed) {
+        const holder = doc.createElement('div');
+        holder.append(r.cloneContents());
+        if (hasVisibleContent(holder)) pages.push(holder.innerHTML);
+      }
+      from = to;
+    }
+    return pages.length ? pages : [body.innerHTML];
+  }
+
+  /** Thanh chuyển trang (« 1 2 3 ») do script hóa đơn vẽ ra – vô nghĩa khi in */
+  function removePaginationBars(body) {
+    for (const el of body.querySelectorAll('[class*="pagination" i]')) {
+      if (!el.isConnected) continue;
+      const isBar = el.querySelector('#prev, #next, .number') || el.textContent.trim().length < 40;
+      if (isBar && !el.querySelector('table')) el.remove();
+    }
+  }
+
+  async function prepareInvoice(inv, index, split) {
     const scope = `#inv-${index + 1}`;
     const html = await readHtmlText(inv.file);
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -464,14 +613,24 @@
       }
     }
 
+    // 5. Tách trang (nếu hóa đơn có nhiều trang)
+    const rawCss = cssChunks.join('\n');
+    let pages;
+    if (split) {
+      removePaginationBars(body);
+      pages = splitPages(doc, body, rawCss);
+    } else {
+      pages = [body.innerHTML];
+    }
+
     return {
       index,
       scope,
       name: inv.path,
-      css: scopeCss(cssChunks.join('\n'), scope),
+      css: scopeCss(rawCss, scope),
       externalLinks,
       bodyAttrs,
-      bodyHtml: body.innerHTML,
+      pages,
     };
   }
 
@@ -508,6 +667,11 @@ body { background: #d9dce1; -webkit-print-color-adjust: exact; print-color-adjus
 .mp-page:last-child { break-after: auto; page-break-after: auto; }
 .mp-fit { width: ${innerW}mm; margin: 0 auto; }
 .mp-root { display: flow-root; box-sizing: border-box; width: 100%; margin: 0; }
+/* Ngắt trang chỉ do công cụ quyết định (mỗi .mp-page = 1 tờ A4) */
+.mp-page * {
+  break-before: auto !important; break-after: auto !important;
+  page-break-before: auto !important; page-break-after: auto !important;
+}
 @media print {
   body { background: none; }
   .mp-page { margin: 0; box-shadow: none; }
@@ -515,26 +679,34 @@ body { background: #d9dce1; -webkit-print-color-adjust: exact; print-color-adjus
 
     const styles = parts.map((p) => `/* ${p.name.replace(/\*\//g, '* /')} */\n${p.css}`).join('\n');
 
+    let k = 0; // chỉ số trang A4 trong toàn bộ file gộp
     const pages = parts
       .map((p, i) => {
-        const fit = scales && scales[i] && scales[i].s < 1 ? scales[i] : null;
         const attrs = p.bodyAttrs
           .filter(([n]) => n.toLowerCase() !== 'class')
           .map(([n, v]) => ` ${n}="${esc(v)}"`)
           .join('');
         const cls = (p.bodyAttrs.find(([n]) => n.toLowerCase() === 'class') || [, ''])[1];
-        // Khung bọc rộng đúng bằng nội dung thật (vd hóa đơn cố định 880px), rồi thu nhỏ cả khung
-        // → sau khi zoom, bề rộng hiển thị ≤ bề rộng trang và hóa đơn nằm giữa, không bị cắt mép.
-        const fitStyle = fit
-          ? ` style="zoom:${fit.s.toFixed(4)};width:${Math.ceil(fit.w)}px;max-width:none"`
-          : '';
-        return `<section class="mp-page" data-source="${esc(p.name)}">
+        return p.pages
+          .map((pageHtml, j) => {
+            const sc = scales && scales[k];
+            k++;
+            const fit = sc && sc.s < 1 ? sc : null;
+            // Khung bọc rộng đúng bằng nội dung thật (vd hóa đơn cố định 880px), rồi thu nhỏ cả khung
+            // → sau khi zoom, bề rộng hiển thị ≤ bề rộng trang và hóa đơn nằm giữa, không bị cắt mép.
+            const fitStyle = fit
+              ? ` style="zoom:${fit.s.toFixed(4)};width:${Math.ceil(fit.w)}px;max-width:none"`
+              : '';
+            // Các trang của cùng một hóa đơn dùng chung id phạm vi để CSS áp dụng như nhau
+            return `<section class="mp-page" data-inv="${i}" data-source="${esc(p.name)}" data-page="${j + 1}/${p.pages.length}">
 <div class="mp-fit"${fitStyle}>
 <div id="${p.scope.slice(1)}" class="mp-root${cls ? ' ' + esc(cls) : ''}"${attrs}>
-${p.bodyHtml}
+${pageHtml}
 </div>
 </div>
 </section>`;
+          })
+          .join('\n');
       })
       .join('\n');
 
@@ -583,9 +755,25 @@ ${pages}
     });
   }
 
-  /** Đo từng hóa đơn và tính hệ số thu nhỏ để vừa trang */
+  /**
+   * Đo từng trang và tính hệ số thu nhỏ để vừa A4.
+   * Các trang của cùng một hóa đơn dùng chung một tỷ lệ (tỷ lệ nhỏ nhất) để cỡ chữ đồng đều.
+   */
   function measureScales(doc) {
-    return [...doc.querySelectorAll('.mp-page')].map((page) => {
+    const pages = [...doc.querySelectorAll('.mp-page')];
+    const scales = pages.map((page) => measurePage(doc, page));
+    const minByInv = new Map();
+    pages.forEach((page, k) => {
+      const inv = page.dataset.inv;
+      minByInv.set(inv, Math.min(minByInv.has(inv) ? minByInv.get(inv) : 1, scales[k].s));
+    });
+    pages.forEach((page, k) => {
+      scales[k].s = minByInv.get(page.dataset.inv);
+    });
+    return scales;
+  }
+
+  function measurePage(doc, page) {
       const fit = page.querySelector('.mp-fit');
       const root = page.querySelector('.mp-root');
       const cs = doc.defaultView.getComputedStyle(page);
@@ -603,7 +791,6 @@ ${pages}
       const s = Math.min(1, availW / w, availH / h);
       // Chừa 0.5% an toàn để không tràn sang trang 2 do làm tròn
       return { s: s * 0.995, w: Math.max(availW, w) };
-    });
   }
 
   async function merge() {
@@ -619,8 +806,13 @@ ${pages}
       const parts = [];
       for (let i = 0; i < invoices.length; i++) {
         setStatus(`Đang xử lý ${i + 1}/${invoices.length}: ${invoices[i].name}`);
-        parts.push(await prepareInvoice(invoices[i], i));
+        const part = await prepareInvoice(invoices[i], i, ui.split.checked);
+        invoices[i].pageCount = part.pages.length;
+        parts.push(part);
       }
+      renderList();
+      const totalPages = parts.reduce((n, p) => n + p.pages.length, 0);
+      const multi = parts.filter((p) => p.pages.length > 1).length;
 
       setStatus('Đang dựng bản xem trước…');
       let html = buildMerged(parts, opts, null);
@@ -629,7 +821,11 @@ ${pages}
       let shrunk = 0;
       if (ui.fit.checked) {
         const scales = measureScales(doc);
-        shrunk = scales.filter((x) => x.s < 1).length;
+        const shrunkInv = new Set();
+        doc.querySelectorAll('.mp-page').forEach((page, k) => {
+          if (scales[k].s < 1) shrunkInv.add(page.dataset.inv);
+        });
+        shrunk = shrunkInv.size;
         if (shrunk) {
           html = buildMerged(parts, opts, scales);
           doc = await loadPreview(html);
@@ -640,9 +836,10 @@ ${pages}
       ui.download.disabled = false;
       ui.print.disabled = false;
       ui.merge.textContent = 'Gộp lại & xem trước';
-      ui.pageInfo.textContent = `${parts.length} trang A4`;
+      ui.pageInfo.textContent = `${totalPages} trang A4`;
       setStatus(
-        `Xong: ${parts.length} hóa đơn → ${parts.length} trang.` +
+        `Xong: ${parts.length} hóa đơn → ${totalPages} trang.` +
+          (multi ? ` Có ${multi} hóa đơn nhiều trang.` : '') +
           (shrunk ? ` Đã thu nhỏ ${shrunk} hóa đơn cho vừa trang.` : '')
       );
     } catch (err) {
