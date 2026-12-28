@@ -12,12 +12,14 @@ Mọi xử lý diễn ra trên trình duyệt của bạn: file hóa đơn **kh�
 - CSS của mỗi hóa đơn được **cô lập** (tiền tố `#inv-N`), hóa đơn này không làm vỡ giao diện hóa đơn khác.
 - Mỗi trang hóa đơn là một khung 210 × 297 mm, có ngắt trang (`break-after: page`).
 - **Hóa đơn nhiều trang** trong cùng một file `.html` được tách thành nhiều tờ A4, nhận biết theo:
-  - khung trang quen thuộc của nhà cung cấp HĐĐT (VNPT `.VATTEMP`, `.pagecurrent`, `.invoice-page`, `.page`…), kể cả trang đang bị script ẩn đi;
+  - **VNPT: mỗi thẻ `div` có `class="VATTEMP"` là đầu một trang mới**, kể cả khi các thẻ này lồng vào nhau; trang bị script ẩn đi (`display:none`) được hiện lại;
+  - khung trang quen thuộc khác (`.pagecurrent`, `.invoice-page`, `.page`…), cần từ 2 khung trở lên;
   - dấu ngắt trang trong CSS hoặc thuộc tính `style` (`page-break-before/after: always`, `break-before/after: page`), kể cả trong `@media print`.
   Các trang của cùng một hóa đơn được thu nhỏ cùng một tỷ lệ; danh sách file hiện nhãn "N trang".
 - Tùy chọn **tự thu nhỏ** hóa đơn quá dài/quá rộng cho vừa đúng 1 trang.
 - Sắp xếp theo tên (A→Z, Z→A, sắp xếp số tự nhiên: `HD_2` trước `HD_10`), đổi thứ tự, bỏ bớt từng file.
 - Tải về file HTML gộp, hoặc **In / Lưu PDF** ngay.
+- Sửa thẻ tự đóng kiểu XHTML (`<div ... />`, `<span ... />`) thành thẻ đóng mở đầy đủ, để cấu trúc trang không bị lồng sai.
 - Loại bỏ `<script>` và các thuộc tính `on*=` trong hóa đơn để file gộp an toàn và ổn định.
 
 ## Cách dùng

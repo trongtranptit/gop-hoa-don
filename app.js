@@ -409,15 +409,17 @@
   // Tách hóa đơn nhiều trang
   // ---------------------------------------------------------------------------
   //
-  // Một file .html có thể chứa nhiều trang của cùng một hóa đơn. Nhận biết trang theo 2 cách:
-  //  a) Khung trang quen thuộc của các nhà cung cấp HĐĐT (VNPT: .VATTEMP, …) – cần từ 2 khung trở lên.
-  //  b) Dấu ngắt trang trong CSS (kể cả trong @media print) hoặc thuộc tính style:
+  // Một file .html có thể chứa nhiều trang của cùng một hóa đơn. Nhận biết trang theo thứ tự ưu tiên:
+  //  1) Thẻ có class="VATTEMP" (VNPT): MỖI thẻ VATTEMP là đầu một trang mới, kể cả khi các thẻ
+  //     bị lồng vào nhau (file XHTML có <div ... /> khiến trình duyệt mở thẻ mà không đóng).
+  //  2) Khung trang quen thuộc khác (.pagecurrent, .invoice-page, …) – cần từ 2 khung trở lên.
+  //  3) Dấu ngắt trang trong CSS (kể cả trong @media print) hoặc thuộc tính style:
   //     page-break-before/after: always, break-before/after: page, …
   // Nội dung được cắt bằng Range.cloneContents(): các phần tử cha bị cắt ngang được nhân bản kèm
   // class/id, nên CSS của hóa đơn vẫn áp dụng đúng trên từng trang.
 
+  const VATTEMP_SELECTOR = '[class~="VATTEMP" i]';
   const PAGE_CONTAINER_SELECTORS = [
-    '.VATTEMP',
     '.pagecurrent',
     '.invoice-page',
     '.page-a4',
@@ -433,6 +435,10 @@
   }
 
   function findPageContainers(body) {
+    // VATTEMP: lấy tất cả theo thứ tự xuất hiện, không bỏ thẻ lồng nhau
+    const vat = [...body.querySelectorAll(VATTEMP_SELECTOR)];
+    if (vat.length >= 2) return vat;
+    if (vat.length === 1) return null; // hóa đơn VNPT 1 trang
     for (const sel of PAGE_CONTAINER_SELECTORS) {
       const els = topLevelOnly([...body.querySelectorAll(sel)]);
       if (els.length >= 2) return els;
@@ -541,9 +547,26 @@
     }
   }
 
+  const VOID_TAGS = new Set([
+    'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
+  ]);
+  const SELF_CLOSING_RE =
+    /<([a-zA-Z][\w:-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/>/g;
+
+  /**
+   * Hóa đơn VNPT là XHTML: <div class="x" />, <span ... />, <label /> là thẻ rỗng.
+   * Trình duyệt đọc theo luật HTML nên coi đó là thẻ MỞ không đóng → các trang (VATTEMP) bị lồng
+   * vào nhau. Viết lại thành <div class="x"></div> để giữ đúng cấu trúc tác giả muốn.
+   */
+  function fixSelfClosingTags(html) {
+    return html.replace(SELF_CLOSING_RE, (whole, tag, attrs) =>
+      VOID_TAGS.has(tag.toLowerCase()) ? whole : `<${tag}${attrs}></${tag}>`
+    );
+  }
+
   async function prepareInvoice(inv, index, split) {
     const scope = `#inv-${index + 1}`;
-    const html = await readHtmlText(inv.file);
+    const html = fixSelfClosingTags(await readHtmlText(inv.file));
     const doc = new DOMParser().parseFromString(html, 'text/html');
 
     // 1. Gom CSS (theo đúng thứ tự xuất hiện)
@@ -885,5 +908,5 @@ ${pages}
   renderList();
 
   // Cho phép kiểm thử tự động
-  window.__mergeTool = { addFiles, merge, get html() { return mergedHtml; } };
+  window.__mergeTool = { addFiles, merge, fixSelfClosingTags, splitPages, get html() { return mergedHtml; } };
 })();
