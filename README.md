@@ -16,6 +16,10 @@ Mọi xử lý diễn ra trên trình duyệt của bạn: file hóa đơn **kh�
   - khung trang quen thuộc khác (`.pagecurrent`, `.invoice-page`, `.page`…), cần từ 2 khung trở lên;
   - dấu ngắt trang trong CSS hoặc thuộc tính `style` (`page-break-before/after: always`, `break-before/after: page`), kể cả trong `@media print`.
   Các trang của cùng một hóa đơn được thu nhỏ cùng một tỷ lệ; danh sách file hiện nhãn "N trang".
+- **In 2 mặt không lẫn hóa đơn**: tự thêm trang trắng (khi in ra là tờ trắng hoàn toàn, chỉ hiện nhãn khi xem trước). Chọn một trong 3 chế độ:
+  - *Hóa đơn nhiều trang có số trang lẻ* (mặc định): hóa đơn nhiều trang luôn bắt đầu ở mặt trước của tờ mới và được bù 1 trang trắng ở cuối nếu số trang lẻ; hóa đơn 1 trang vẫn in chung tờ với nhau.
+  - *Mọi hóa đơn có số trang lẻ*: mỗi hóa đơn (kể cả 1 trang) nằm trên tờ giấy riêng.
+  - *Không thêm*.
 - Tùy chọn **tự thu nhỏ** hóa đơn quá dài/quá rộng cho vừa đúng 1 trang.
 - Sắp xếp theo tên (A→Z, Z→A, sắp xếp số tự nhiên: `HD_2` trước `HD_10`), đổi thứ tự, bỏ bớt từng file.
 - Tải về file HTML gộp, hoặc **In / Lưu PDF** ngay.

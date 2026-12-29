@@ -41,6 +41,7 @@
     margin: $('optMargin'),
     fit: $('optFit'),
     split: $('optSplit'),
+    duplex: $('optDuplex'),
     name: $('optName'),
     merge: $('btnMerge'),
     download: $('btnDownload'),
@@ -206,7 +207,7 @@
     clearPreview();
     setStatus('');
   });
-  [ui.margin, ui.fit].forEach((el) => el.addEventListener('change', invalidate));
+  [ui.margin, ui.fit, ui.duplex].forEach((el) => el.addEventListener('change', invalidate));
   ui.split.addEventListener('change', () => {
     invoices.forEach((inv) => delete inv.pageCount);
     renderList();
@@ -663,7 +664,30 @@
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  function buildMerged(parts, opts, scales) {
+  /**
+   * Thứ tự các tờ A4 trong file gộp, có chèn trang trắng để in 2 mặt không bị lẫn hóa đơn.
+   * Mỗi phần tử: { i, j } = trang j của hóa đơn i, hoặc { blank: true } = trang trắng.
+   *
+   * mode:
+   *  - 'multi': hóa đơn NHIỀU trang chiếm trọn tờ riêng: bắt đầu ở mặt trước (thêm 1 trang trắng
+   *             phía trước nếu nó rơi vào mặt sau) và thêm 1 trang trắng ở cuối nếu số trang lẻ.
+   *             Hóa đơn 1 trang vẫn in chung tờ với nhau (mặt trước + mặt sau).
+   *  - 'all':   mọi hóa đơn có số trang lẻ (kể cả 1 trang) đều thêm trang trắng → mỗi hóa đơn 1 tờ riêng.
+   *  - 'none':  không thêm trang trắng.
+   */
+  function planLayout(parts, mode) {
+    const layout = [];
+    parts.forEach((p, i) => {
+      const n = p.pages.length;
+      const ownSheet = mode === 'all' || (mode === 'multi' && n > 1);
+      if (ownSheet && layout.length % 2 === 1) layout.push({ blank: true }); // đang ở mặt sau → sang tờ mới
+      for (let j = 0; j < n; j++) layout.push({ i, j });
+      if (ownSheet && n % 2 === 1) layout.push({ blank: true }); // số trang lẻ → bù trang trắng cuối
+    });
+    return layout;
+  }
+
+  function buildMerged(parts, opts, scales, layout) {
     const m = opts.margin;
     const innerW = A4_W - 2 * m;
     const innerH = A4_H - 2 * m;
@@ -695,41 +719,48 @@ body { background: #d9dce1; -webkit-print-color-adjust: exact; print-color-adjus
   break-before: auto !important; break-after: auto !important;
   page-break-before: auto !important; page-break-after: auto !important;
 }
+/* Trang trắng để in 2 mặt: chỉ hiện nhãn khi xem trên màn hình, khi in là tờ trắng hoàn toàn */
+.mp-blank { display: flex; align-items: center; justify-content: center; }
+.mp-blank::after {
+  content: "Trang trắng (để in 2 mặt)";
+  font: 14px/1.4 system-ui, sans-serif; color: #b0b4ba;
+  border: 1px dashed #d0d3d8; border-radius: 6px; padding: 6px 12px;
+}
 @media print {
   body { background: none; }
   .mp-page { margin: 0; box-shadow: none; }
+  .mp-blank::after { content: none; display: none; }
 }`;
 
     const styles = parts.map((p) => `/* ${p.name.replace(/\*\//g, '* /')} */\n${p.css}`).join('\n');
 
-    let k = 0; // chỉ số trang A4 trong toàn bộ file gộp
-    const pages = parts
-      .map((p, i) => {
+    let k = 0; // chỉ số trang hóa đơn (không tính trang trắng) – khớp với mảng scales
+    const pages = layout
+      .map((item) => {
+        if (item.blank) return '<section class="mp-page mp-blank" aria-label="Trang trắng"></section>';
+        const { i, j } = item;
+        const p = parts[i];
         const attrs = p.bodyAttrs
           .filter(([n]) => n.toLowerCase() !== 'class')
           .map(([n, v]) => ` ${n}="${esc(v)}"`)
           .join('');
         const cls = (p.bodyAttrs.find(([n]) => n.toLowerCase() === 'class') || [, ''])[1];
-        return p.pages
-          .map((pageHtml, j) => {
-            const sc = scales && scales[k];
-            k++;
-            const fit = sc && sc.s < 1 ? sc : null;
-            // Khung bọc rộng đúng bằng nội dung thật (vd hóa đơn cố định 880px), rồi thu nhỏ cả khung
-            // → sau khi zoom, bề rộng hiển thị ≤ bề rộng trang và hóa đơn nằm giữa, không bị cắt mép.
-            const fitStyle = fit
-              ? ` style="zoom:${fit.s.toFixed(4)};width:${Math.ceil(fit.w)}px;max-width:none"`
-              : '';
-            // Các trang của cùng một hóa đơn dùng chung id phạm vi để CSS áp dụng như nhau
-            return `<section class="mp-page" data-inv="${i}" data-source="${esc(p.name)}" data-page="${j + 1}/${p.pages.length}">
+        const sc = scales && scales[k];
+        k++;
+        const fit = sc && sc.s < 1 ? sc : null;
+        // Khung bọc rộng đúng bằng nội dung thật (vd hóa đơn cố định 880px), rồi thu nhỏ cả khung
+        // → sau khi zoom, bề rộng hiển thị ≤ bề rộng trang và hóa đơn nằm giữa, không bị cắt mép.
+        const fitStyle = fit
+          ? ` style="zoom:${fit.s.toFixed(4)};width:${Math.ceil(fit.w)}px;max-width:none"`
+          : '';
+        // Các trang của cùng một hóa đơn dùng chung id phạm vi để CSS áp dụng như nhau
+        return `<section class="mp-page" data-inv="${i}" data-source="${esc(p.name)}" data-page="${j + 1}/${p.pages.length}">
 <div class="mp-fit"${fitStyle}>
 <div id="${p.scope.slice(1)}" class="mp-root${cls ? ' ' + esc(cls) : ''}"${attrs}>
-${pageHtml}
+${p.pages[j]}
 </div>
 </div>
 </section>`;
-          })
-          .join('\n');
       })
       .join('\n');
 
@@ -783,7 +814,7 @@ ${pages}
    * Các trang của cùng một hóa đơn dùng chung một tỷ lệ (tỷ lệ nhỏ nhất) để cỡ chữ đồng đều.
    */
   function measureScales(doc) {
-    const pages = [...doc.querySelectorAll('.mp-page')];
+    const pages = [...doc.querySelectorAll('.mp-page:not(.mp-blank)')];
     const scales = pages.map((page) => measurePage(doc, page));
     const minByInv = new Map();
     pages.forEach((page, k) => {
@@ -834,23 +865,25 @@ ${pages}
         parts.push(part);
       }
       renderList();
-      const totalPages = parts.reduce((n, p) => n + p.pages.length, 0);
       const multi = parts.filter((p) => p.pages.length > 1).length;
+      const layout = planLayout(parts, ui.duplex.value);
+      const totalPages = layout.length;
+      const blanks = layout.filter((x) => x.blank).length;
 
       setStatus('Đang dựng bản xem trước…');
-      let html = buildMerged(parts, opts, null);
+      let html = buildMerged(parts, opts, null, layout);
       let doc = await loadPreview(html);
 
       let shrunk = 0;
       if (ui.fit.checked) {
         const scales = measureScales(doc);
         const shrunkInv = new Set();
-        doc.querySelectorAll('.mp-page').forEach((page, k) => {
+        doc.querySelectorAll('.mp-page:not(.mp-blank)').forEach((page, k) => {
           if (scales[k].s < 1) shrunkInv.add(page.dataset.inv);
         });
         shrunk = shrunkInv.size;
         if (shrunk) {
-          html = buildMerged(parts, opts, scales);
+          html = buildMerged(parts, opts, scales, layout);
           doc = await loadPreview(html);
         }
       }
@@ -859,10 +892,12 @@ ${pages}
       ui.download.disabled = false;
       ui.print.disabled = false;
       ui.merge.textContent = 'Gộp lại & xem trước';
-      ui.pageInfo.textContent = `${totalPages} trang A4`;
+      ui.pageInfo.textContent =
+        `${totalPages} trang A4` + (blanks ? ` (gồm ${blanks} trang trắng) · ${Math.ceil(totalPages / 2)} tờ in 2 mặt` : '');
       setStatus(
         `Xong: ${parts.length} hóa đơn → ${totalPages} trang.` +
           (multi ? ` Có ${multi} hóa đơn nhiều trang.` : '') +
+          (blanks ? ` Đã thêm ${blanks} trang trắng để in 2 mặt.` : '') +
           (shrunk ? ` Đã thu nhỏ ${shrunk} hóa đơn cho vừa trang.` : '')
       );
     } catch (err) {
@@ -908,5 +943,8 @@ ${pages}
   renderList();
 
   // Cho phép kiểm thử tự động
-  window.__mergeTool = { addFiles, merge, fixSelfClosingTags, splitPages, get html() { return mergedHtml; } };
+  window.__mergeTool = {
+    addFiles, merge, fixSelfClosingTags, splitPages, planLayout,
+    get html() { return mergedHtml; },
+  };
 })();

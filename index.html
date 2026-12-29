@@ -61,6 +61,15 @@
           <input id="optSplit" type="checkbox" checked>
           <span>Tách hóa đơn nhiều trang: mỗi trang của hóa đơn in ra 1 tờ A4</span>
         </label>
+        <label class="field field-stack">
+          <span>Thêm trang trắng để in 2 mặt</span>
+          <select id="optDuplex">
+            <option value="multi" selected>Hóa đơn nhiều trang có số trang lẻ</option>
+            <option value="all">Mọi hóa đơn có số trang lẻ (kể cả 1 trang)</option>
+            <option value="none">Không thêm</option>
+          </select>
+          <small class="muted">Giúp mỗi hóa đơn nhiều trang nằm trên tờ giấy riêng, không in chung mặt với hóa đơn khác.</small>
+        </label>
         <label class="check">
           <input id="optFit" type="checkbox" checked>
           <span>Tự thu nhỏ hóa đơn dài/rộng cho vừa 1 trang A4</span>

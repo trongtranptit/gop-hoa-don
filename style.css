@@ -129,6 +129,12 @@ p { margin: 0.25rem 0; }
   width: 160px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit;
 }
 .field input[type=number] { width: 80px; }
+.field-stack { flex-direction: column; align-items: stretch; gap: 4px; }
+.field-stack select {
+  width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; background: var(--card);
+}
+.field-stack small { font-size: 0.78rem; }
 .check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; }
 
 .status { min-height: 1.2em; }
