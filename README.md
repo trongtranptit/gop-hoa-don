@@ -60,12 +60,22 @@ Thư mục `samples/hoa-don` chứa vài hóa đơn mẫu để thử, `samples/
 
 Muốn dùng tên miền riêng: thêm file `CNAME` chứa tên miền, rồi trỏ DNS theo hướng dẫn của GitHub Pages.
 
+## Kiểm soát phiên bản
+
+Góc phải trên cùng của trang hiện **Phiên bản: `dd/mm/yyyy hh:mm` · `mã commit`**, tức thời điểm GitHub Pages deploy xong (giờ Việt Nam) và commit đang chạy. Rê chuột vào để xem nội dung commit, bấm mã commit để mở trên GitHub.
+
+- Thông tin lấy tự động từ GitHub Deployments API, không cần sửa tay mỗi lần deploy.
+- Khi bản mới đang deploy dở, trang hiện *"đang deploy bản mới…"* và tự kiểm tra lại sau ít giây.
+- Nếu thông tin đã là bản mới mà giao diện vẫn cũ, nhấn **Ctrl + F5** (Mac: **Cmd + Shift + R**) để tải lại.
+- File HTML gộp xuất ra cũng ghi phiên bản công cụ trong thẻ `<meta name="generator">`.
+
 ## Cấu trúc
 
 ```
 index.html   giao diện
 style.css    giao diện
 app.js       toàn bộ logic gộp
+version.js   hiện phiên bản đang deploy (ngày giờ phút + commit)
 samples/     hóa đơn mẫu
 .nojekyll    để GitHub Pages phục vụ file nguyên trạng
 ```

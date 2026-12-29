@@ -26,7 +26,18 @@ p { margin: 0.25rem 0; }
   background: var(--card);
   border-bottom: 1px solid var(--line);
 }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 12px; }
+.app-version {
+  font-size: 0.82rem; color: var(--muted);
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg);
+  cursor: help; white-space: nowrap;
+}
+.app-version b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.app-version .sha { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent); text-decoration: none; }
+.app-version a.sha:hover { text-decoration: underline; }
+.app-version.is-pending .pending { color: #b26a00; }
+.app-version.is-error { color: var(--danger); }
 .brand p { color: var(--muted); font-size: 0.85rem; }
 .logo {
   display: grid; place-items: center;

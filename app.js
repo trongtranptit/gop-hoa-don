@@ -687,6 +687,13 @@
     return layout;
   }
 
+  /** Ghi phiên bản công cụ vào file gộp (do version.js cung cấp khi chạy trên web) */
+  function generatorTag() {
+    const v = window.__appVersionInfo;
+    const now = new Date().toISOString();
+    return `Gộp hóa đơn HTML${v ? ` – phiên bản ${v.label} (${v.sha})` : ''} – tạo lúc ${now}`;
+  }
+
   function buildMerged(parts, opts, scales, layout) {
     const m = opts.margin;
     const innerW = A4_W - 2 * m;
@@ -770,6 +777,7 @@ ${p.pages[j]}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(opts.title)}</title>
+<meta name="generator" content="${esc(generatorTag())}">
 ${links}
 <style>${base}</style>
 <style>
